@@ -1,0 +1,291 @@
+@import 'tailwindcss';
+
+/* ------------------------------------------------------------------
+   Pointers. Tailwind v4 no longer gives buttons a hand cursor, and an app
+   that is all buttons reads as broken when the pointer stays an arrow.
+   ------------------------------------------------------------------ */
+@layer base {
+  :where(button, [role='button'], [role='switch'], [role='tab'], summary, label[for]):not(:disabled):not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  :where(button, [role='button'], [role='switch'], [role='tab'], summary):disabled,
+  :where([aria-disabled='true']) {
+    cursor: default;
+  }
+
+  /* Text surfaces keep the caret; drawn pages keep the grab/pointer from their own rules. */
+  a[href] {
+    cursor: pointer;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Smart Reader design tokens — derived from claude-DESIGN.md
+   Warm cream canvas, coral voltage, editorial serif display.
+   Never inline a hex in a component; use these semantic names.
+   ------------------------------------------------------------------ */
+@theme {
+  --color-canvas: #faf9f5;
+  --color-surface-soft: #f5f0e8;
+  --color-surface-card: #efe9de;
+  --color-surface-cream: #e8e0d2;
+  --color-surface-dark: #181715;
+  --color-dark-elevated: #252320;
+  --color-dark-soft: #1f1e1b;
+
+  --color-ink: #141413;
+  --color-body: #3d3d3a;
+  --color-body-strong: #252523;
+  --color-muted: #6c6a64;
+  --color-muted-soft: #8e8b82;
+
+  --color-hairline: #e6dfd8;
+  --color-hairline-soft: #ebe6df;
+  --color-hairline-strong: #d8d0c3;
+
+  --color-primary: #cc785c;
+  --color-primary-active: #a9583e;
+  --color-primary-wash: rgba(204, 120, 92, 0.1);
+  --color-on-primary: #ffffff;
+  --color-on-dark: #faf9f5;
+  --color-on-dark-soft: #a09d96;
+
+  --color-success: #5db872;
+  --color-warning: #d4a017;
+  --color-error: #c64545;
+  --color-teal: #5db8a6;
+
+  --color-paper: #fdfbf5;
+  /* The PDF sheet: pure white. The warm tint is opt-in (settings), not baked in. */
+  --color-page: #ffffff;
+
+  --font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-display: 'Newsreader', 'Songti SC', 'Noto Serif SC', Georgia, serif;
+  --font-reading: 'Source Serif 4', 'Songti SC', 'Noto Serif SC', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --shadow-page: 0 2px 10px rgba(20, 20, 19, 0.07);
+  --shadow-card: 0 4px 20px rgba(20, 20, 19, 0.08), 0 1px 3px rgba(20, 20, 19, 0.06);
+  --shadow-sheet: 0 8px 32px rgba(20, 20, 19, 0.1), 0 2px 8px rgba(20, 20, 19, 0.06);
+  --shadow-toolbar: 0 2px 12px rgba(20, 20, 19, 0.14);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.55;
+  }
+
+  ::selection {
+    background-color: rgba(204, 120, 92, 0.22);
+    color: inherit;
+  }
+
+  button,
+  [role='button'] {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Quiet scrollbars: the reading surface should feel like paper. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-hairline-strong) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--color-hairline-strong);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+}
+
+@layer utilities {
+  /* Term marks — two levels only, both deliberately thin. */
+  .mark-scan {
+    text-decoration: underline dashed 1px rgba(108, 106, 100, 0.62);
+    text-underline-offset: 3px;
+  }
+  .mark-known {
+    text-decoration: underline solid 1.5px rgba(204, 120, 92, 0.7);
+    text-underline-offset: 3px;
+  }
+  .leading-tightest {
+    line-height: 1.05;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+}
+
+/* ------------------------------------------------------------------
+   PDF surface: paper tint + pdf.js text layer
+   ------------------------------------------------------------------ */
+@layer components {
+  .pdf-page {
+    position: relative;
+    background: var(--color-page);
+    overflow: hidden;
+    border-radius: 6px;
+    box-shadow: var(--shadow-page);
+  }
+
+  /* With the tint on, the sheet goes transparent so multiply blends the
+     rendered page against the warm canvas underneath — paper feel on demand,
+     pure white by default. */
+  .pdf-page[data-tint='on'] {
+    background: transparent;
+  }
+
+  .pdf-page[data-tint='on'] > canvas {
+    mix-blend-mode: multiply;
+  }
+
+  .pdf-page > canvas {
+    display: block;
+  }
+
+  /* Trimmed from pdfjs-dist/web/pdf_viewer.css (v6) — text is transparent,
+     the canvas underneath shows through, and only the selection is visible. */
+  .textLayer {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    opacity: 1;
+    line-height: 1;
+    text-align: initial;
+    letter-spacing: normal;
+    word-spacing: normal;
+    text-size-adjust: none;
+    forced-color-adjust: none;
+    transform-origin: 0 0;
+    caret-color: CanvasText;
+    color-scheme: only light;
+    z-index: 1;
+
+    --min-font-size: 1;
+    --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+    --min-font-size-inv: calc(1 / var(--min-font-size));
+  }
+
+  .textLayer > :is(span, br) {
+    color: transparent;
+    position: absolute;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0% 0%;
+    user-select: text;
+  }
+
+  .textLayer > :not(.markedContent) {
+    z-index: 1;
+    --font-height: 0;
+    font-size: calc(var(--text-scale-factor) * var(--font-height));
+    --scale-x: 1;
+    --rotate: 0deg;
+    transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+  }
+
+  .textLayer .markedContent {
+    display: contents;
+  }
+
+  .textLayer ::selection {
+    background: rgba(204, 120, 92, 0.24);
+    color: transparent;
+  }
+
+  .textLayer span[role='img'] {
+    user-select: none;
+    cursor: default;
+  }
+
+  /* Pre-scanned terms: a dashed hairline under the word, never a highlight
+     block — the page must still read as a page. (SPEC §6.1.2) */
+  .textLayer .term-mark {
+    position: static;
+    color: inherit;
+    white-space: inherit;
+    transform: none;
+    cursor: help;
+    text-decoration: underline dashed 1px;
+    text-decoration-color: color-mix(in srgb, var(--color-primary) 55%, transparent);
+    text-underline-offset: 3px;
+    cursor: help;
+  }
+
+  /* Looked-up words: same weight as the dashed ones, just solid. */
+  .term-mark[data-known='1'] {
+    text-decoration-style: solid;
+    text-decoration-thickness: 1px;
+    text-decoration-color: color-mix(in srgb, var(--color-primary) 80%, transparent);
+  }
+}
+
+@layer utilities {
+  .reader-scroll {
+    position: relative;
+    scroll-behavior: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* Quiet scrollbar: a hairline thumb that only asserts itself on hover. */
+  .reader-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-hairline-strong) transparent;
+  }
+
+  .reader-scroll::-webkit-scrollbar {
+    width: 11px;
+    height: 11px;
+  }
+
+  .reader-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .reader-scroll::-webkit-scrollbar-thumb {
+    background: var(--color-hairline-strong);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+  }
+
+  .reader-scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--color-muted-soft);
+    background-clip: content-box;
+    border: 3px solid transparent;
+  }
+}
+
+/* KaTeX inherits the surrounding type scale instead of its own 1.21em step. */
+.katex-inline .katex {
+  font-size: 1.02em;
+}
+
+.katex-inline {
+  white-space: nowrap;
+}

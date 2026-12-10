@@ -107,7 +107,7 @@ function paintUnderlines(container: HTMLElement, canvas: HTMLCanvasElement | nul
     if (mark.dataset.known === '1') line.dataset.known = '1';
     line.style.left = snapped.left + 'px';
     line.style.width = snapped.width + 'px';
-    line.style.top = box.bottom - canvasRect.top + 2 + 'px';
+    line.style.top = snapped.baseline + 2.5 + 'px';
     overlay.appendChild(line);
   }
 }

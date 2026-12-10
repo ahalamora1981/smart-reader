@@ -61,6 +61,8 @@ export function SelectionInk() {
         const canvas = page?.querySelector('canvas');
         let left = rect.left - scrollRect.left + root.scrollLeft;
         let width = rect.width;
+        let top = rect.top - scrollRect.top + root.scrollTop;
+        let height = rect.height;
 
         if (snap && canvas && canvas instanceof HTMLCanvasElement) {
           const canvasRect = canvas.getBoundingClientRect();
@@ -73,15 +75,12 @@ export function SelectionInk() {
           if (snapped) {
             left = canvasRect.left + snapped.left - scrollRect.left + root.scrollLeft;
             width = snapped.width;
+            top = canvasRect.top + snapped.top - scrollRect.top + root.scrollTop;
+            height = snapped.height;
           }
         }
 
-        next.push({
-          left,
-          top: rect.top - scrollRect.top + root.scrollTop,
-          width,
-          height: rect.height,
-        });
+        next.push({ left, top, width, height });
       }
 
       setPieces(next);

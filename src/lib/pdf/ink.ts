@@ -19,6 +19,12 @@ export interface Box {
 export interface Snapped {
   left: number;
   width: number;
+  /** Ink bounds, so a line box that is taller than the type cannot push the
+   *  underline into the next line. */
+  top: number;
+  height: number;
+  /** Where the letters sit, ignoring descenders. */
+  baseline: number;
 }
 
 const DARK = 150;
@@ -65,57 +71,84 @@ export function snapToInk(canvas: HTMLCanvasElement, box: Box): Snapped | null {
     }
   }
 
-  // Word-sized clusters: letters touch within a word, words leave a gap.
-  const runs: Array<[number, number]> = [];
-  let start = -1;
-  let gap = 0;
-  for (let x = 0; x < w; x += 1) {
+  const wantLeft = (box.left - x0 / sx) * sx;
+  const width = box.width * sx;
+  const wantRight = wantLeft + width;
+  if (wantRight <= 0 || wantLeft >= w) return null;
+
+  // Slide the box over the ink and keep the offset that covers the most of it.
+  // Matching the *shape* rather than the extremes is what keeps a word whose
+  // text-layer box is shifted right from reaching back into the previous word.
+  const slide = Math.min(24, Math.ceil(box.height * 0.9));
+  let bestShift = 0;
+  let bestScore = -Infinity;
+  for (let shift = -slide; shift <= slide; shift += 1) {
+    const l = Math.round(wantLeft + shift);
+    const r = Math.round(wantRight + shift);
+    let inside = 0;
+    for (let x = Math.max(0, l); x < Math.min(w, r); x += 1) inside += columns[x];
+    // Penalise ink just outside the box, so a neighbouring word cannot win.
+    let outside = 0;
+    for (let x = Math.max(0, l - 6); x < l; x += 1) outside += columns[x];
+    for (let x = r; x < Math.min(w, r + 6); x += 1) outside += columns[x];
+    const score = inside - outside * 0.6 - Math.abs(shift) * 0.01;
+    if (score > bestScore) {
+      bestScore = score;
+      bestShift = shift;
+    }
+  }
+
+  // Trim to the ink the shift landed on, so a box that is a little too wide
+  // does not underline the space after the word.
+  let first = -1;
+  let last = -1;
+  const l = Math.round(wantLeft + bestShift);
+  const r = Math.round(wantRight + bestShift);
+  for (let x = Math.max(0, l); x < Math.min(w, r); x += 1) {
     if (columns[x]) {
-      if (start < 0) start = x;
-      gap = 0;
-    } else if (start >= 0) {
-      gap += 1;
-      if (gap > WORD_GAP) {
-        runs.push([start, x - gap]);
-        start = -1;
-        gap = 0;
-      }
+      if (first < 0) first = x;
+      last = x;
     }
   }
-  if (start >= 0) runs.push([start, w - 1]);
-  if (runs.length === 0) return null;
+  if (first < 0) return null;
 
-  // Every cluster the box covers belongs to the selection — letters inside a
-  // word are separated by 2-4 device px, so they arrive as separate runs on
-  // some documents and merged on others. Take their union rather than guessing
-  // at a single run.
-  const wantLeft = Math.max(0, (box.left - x0 / sx) * sx);
-  const wantRight = wantLeft + box.width * sx;
-
-  let best: [number, number] | null = null;
-  for (const [a, b] of runs) {
-    if (b < wantLeft - 2 || a > wantRight + 2) continue;
-    best = best ? [Math.min(best[0], a), Math.max(best[1], b)] : [a, b];
-  }
-
-  if (!best) {
-    // The box missed the ink entirely: fall back to the nearest cluster.
-    let bestDistance = Infinity;
-    for (const [a, b] of runs) {
-      const distance = Math.abs((a + b) / 2 - (wantLeft + wantRight) / 2);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        best = [a, b];
-      }
+  let inkTop = -1;
+  let inkBottom = -1;
+  let dense = 0;
+  const rowInk = new Uint16Array(data.height);
+  for (let y = 0; y < data.height; y += 1) {
+    const row = y * w * 4;
+    let count = 0;
+    for (let x = first; x <= last; x += 1) {
+      const i = row + x * 4;
+      if ((data.data[i] + data.data[i + 1] + data.data[i + 2]) / 3 < DARK) count += 1;
+    }
+    if (count > 0) {
+      rowInk[y] = count;
+      if (inkTop < 0) inkTop = y;
+      inkBottom = y;
+      if (count > dense) dense = count;
     }
   }
-  if (!best) return null;
+  if (inkTop < 0) return null;
 
-  // Punctuation touches the word before it ("SAE)"), so a cluster can be wider
-  // than the text it belongs to. Never let the snapped box run away from the
-  // text-layer box it replaces.
-  const limit = box.width * sx * 1.15;
-  if (best[1] - best[0] + 1 > limit) best = [best[0], best[0] + limit];
+  // The baseline is the last row that still carries most of the letters; rows
+  // below it are the odd descender ("g", "p") and must not drag the underline
+  // down into the next line.
+  let baseline = inkBottom;
+  for (let y = inkBottom; y >= inkTop; y -= 1) {
+    if (rowInk[y] >= dense * 0.35) {
+      baseline = y;
+      break;
+    }
+  }
+  const baselineCss = (baseline + y0 + 1) / sy;
 
-  return { left: (best[0] + x0) / sx, width: (best[1] - best[0] + 1) / sx };
+  return {
+    left: (first + x0) / sx,
+    width: (last - first + 1) / sx,
+    top: (inkTop + y0) / sy,
+    height: (inkBottom - inkTop + 1) / sy,
+    baseline: baselineCss,
+  };
 }

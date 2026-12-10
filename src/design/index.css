@@ -256,29 +256,15 @@
      standard thin scrollbar and silently disables every ::-webkit-scrollbar
      override below (width, min-height). Firefox gets the standard pair via the
      @supports block further down. */
+  /* The rail (ScrollRail.tsx) draws the reader's scrollbar, because the
+     native thumb cannot keep a usable minimum length across a 10- and a
+     200-page document. */
+  .reader-scroll {
+    scrollbar-width: none;
+  }
+
   .reader-scroll::-webkit-scrollbar {
-    width: 18px;
-    height: 18px;
-  }
-
-  .reader-scroll::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .reader-scroll::-webkit-scrollbar-thumb {
-    /* min-height keeps the thumb grabbable in a 86-page PDF, where a purely
-       proportional thumb collapses to a few pixels. */
-    min-height: 120px;
-    background: var(--color-hairline-strong);
-    border: 4px solid transparent;
-    border-radius: 999px;
-    background-clip: content-box;
-  }
-
-  .reader-scroll::-webkit-scrollbar-thumb:hover {
-    background: var(--color-muted-soft);
-    background-clip: content-box;
-    border: 4px solid transparent;
+    display: none;
   }
 }
 

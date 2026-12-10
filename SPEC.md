@@ -1258,7 +1258,7 @@ export async function* streamChat(req: ChatRequest, signal: AbortSignal): AsyncG
 | 设置 / 通用 | 分段控件 14.5px 且不换行；弹窗标题 27px |
 | 目录一键展开/收起 | 标题右侧图标按钮（`ChevronsDownUp` / `ChevronsUpDown`）；只要有任一可折叠节点展开点它就是「全部收起」，全收起后变「全部展开」。只对真有子节点的行生效（Attention 论文 22 行 ↔ 7 行）。 |
 | 目录层级 | 一律 15.5px；**顶层 depth 0 用 500 字重 + ink**，其余 400 + body。用字重而不是字号区分层级，行高不变、缩进仍按 depth × 14px。 |
-| 滚动条 | 阅读器轨道 **18px**、滑块内缩 4px（可见 ~10px），`min-height: 120px`——86 页文档里按比例只有 30px，抓不住。**Chromium 里绝不能同时写 `scrollbar-width`**：一旦写了标准属性，`::-webkit-scrollbar-*` 的宽度和 min-height 会被整体忽略。Firefox 用 `@supports not selector(::-webkit-scrollbar)` 单独给标准属性。 |
+| 滚动条 | 阅读器用自己的 `ScrollRail`（原生滚动条已隐藏）。原生滑块长度严格等于"视口/内容"，15 页和 86 页都会缩到同样一截；这里改用 **`track × ratio^0.7`** 并夹在 **[36px, 55% 轨道]** 之间：15 页 86px、86 页 36px、200 页仍是 36px，永远抓得住。可见宽 9px（元素 17px、内缩 4px），悬停/拖动变深色，整条轨道可点击跳转。 |
 | 指针 | 全局兜底：`button / [role=button|switch|tab] / summary / a[href] / label[for]` → `pointer`，禁用 → `default`，正文与文本层 → `text`。Tailwind v4 不再给 button 加手形，必须在 base 层补。 |
 | 顶栏统一 | 书架顶栏与阅读器顶栏同一套尺寸：**h-14（56px）移动 / sm:h-[76px] 桌面**，品牌与书名 **15px / sm:19px**，右侧控件统一 **36px / sm:44px** 高，provider 触发器 **14px / sm:15.5px**。书架内容仍居中于 max-w-1200，阅读器顶栏通栏。 |
 | 模型健康 | 应用启动时自动测三个供应商（`useProviderHealth`，每个一次极短请求）；行右侧显示 ✓ 延迟 / 连接失败（title 里是原始错误）。「测试连接」并行重测全部，不逐个测。 |

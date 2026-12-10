@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DocProgress, ZoomPreset } from '../../types/models';
 import { useReader } from '../../lib/store/reader';
 import { PdfPageSlot } from './PdfPageSlot';
+import { ScrollRail } from './ScrollRail';
 
 const GAP = 24;
 const EDGE_TOP = 32;
@@ -184,7 +185,12 @@ export function PdfViewer({ docId, initial, onProgress, onScaleChange }: Props) 
 
   return (
     <div className="relative h-full">
-      <div ref={scrollRef} onScroll={handleScroll} className="reader-scroll h-full overflow-auto">
+      <div
+        id="reader-scroll"
+        ref={scrollRef}
+        onScroll={handleScroll}
+        className="reader-scroll h-full overflow-auto"
+      >
         <div className="relative mx-auto w-full" style={{ height: layout.total }}>
           {sizes.map((size, index) => {
             const width = size.w * scale;
@@ -203,9 +209,11 @@ export function PdfViewer({ docId, initial, onProgress, onScaleChange }: Props) 
         </div>
       </div>
 
+      <ScrollRail target={scrollRef} />
+
       <div
         className={
-          'pointer-events-none absolute right-3 top-1/2 z-20 -translate-y-1/2 rounded-full border border-hairline bg-canvas/95 px-2.5 py-1 font-mono text-[11px] text-body shadow-card transition-opacity duration-200 ' +
+          'pointer-events-none absolute right-6 top-1/2 z-20 -translate-y-1/2 rounded-full border border-hairline bg-canvas/95 px-2.5 py-1 font-mono text-[11px] text-body shadow-card transition-opacity duration-200 ' +
           (chipVisible ? 'opacity-100' : 'opacity-0')
         }
       >

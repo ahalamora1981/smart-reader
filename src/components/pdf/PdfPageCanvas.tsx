@@ -28,21 +28,46 @@ function alignTextLayer(layer: TextLayer, content: TextItems, scale: number) {
   const divs = layer.textDivs as HTMLElement[] | undefined;
   if (!divs?.length) return;
 
+  // pdf.js emits one div per text item, *including* whitespace-only runs
+  // (hasText = str !== ''). Skipping whitespace here would shift every later
+  // div onto the wrong item, so each line would get a neighbour's squeeze and
+  // drift away from the painted glyphs mid-line. Pair them 1:1, and resync by
+  // text if the two ever fall out of step.
   let cursor = 0;
   for (const item of content.items) {
     if (!('str' in item) || typeof item.str !== 'string') continue;
-    const div = divs[cursor];
+
+    let div = divs[cursor];
+    if (div && div.textContent !== item.str) {
+      const match = divs.findIndex((candidate, index) => index >= cursor && candidate.textContent === item.str);
+      if (match >= 0) {
+        cursor = match;
+        div = divs[cursor];
+      }
+    }
     cursor += 1;
-    if (!div || !item.str.trim() || !item.width) continue;
+
+    if (!div || item.str === '' || !item.width) continue;
 
     const natural = div.offsetWidth;
     const target = item.width * scale;
     if (natural <= 0 || target <= 0) continue;
 
-    const factor = target / natural;
+    const delta = target - natural;
     // Only correct real disagreements; leave near-identical runs alone.
-    if (Math.abs(factor - 1) < 0.004) continue;
-    div.style.setProperty('--scale-x', factor.toFixed(5));
+    if (Math.abs(delta) < 1) continue;
+
+    // Compensate with tracking, not by squeezing the glyphs. A PDF whose text
+    // is condensed by letter spacing keeps its glyph widths; scaling the whole
+    // run shrinks the glyphs too, so the two ends of a line land correctly but
+    // every word in between drifts. (SPEC §6.1.5)
+    const chars = div.textContent?.length ?? 0;
+    if (chars > 1) {
+      div.style.letterSpacing = (delta / chars).toFixed(3) + 'px';
+      div.style.setProperty('--scale-x', '1');
+    } else {
+      div.style.setProperty('--scale-x', (target / natural).toFixed(5));
+    }
   }
 }
 
@@ -98,14 +123,21 @@ export function PdfPageCanvas({ docId, pageNo, scale, onSize }: Props) {
       const container = textRef.current;
       if (!container) return;
       container.replaceChildren();
-      container.style.setProperty('--total-scale-factor', String(viewport.scale));
+
+      // Trust the box the canvas actually occupies, not the viewport we asked
+      // for: a quick zoom can finish the canvas render of one pass and the text
+      // layer of another, and a text layer built for a 2.29 scale held inside a
+      // 2.22 box drifts ~3% to the right by the end of a line — which is
+      // exactly what a misplaced underline looks like.
+      const actualScale = canvas.getBoundingClientRect().width / base.width || viewport.scale;
+      container.style.setProperty('--total-scale-factor', String(actualScale));
       try {
         const content = await page.getTextContent();
         if (cancelled) return;
         const layer = new TextLayer({ textContentSource: content, container, viewport });
         await layer.render();
         if (cancelled) return;
-        alignTextLayer(layer, content, viewport.scale);
+        alignTextLayer(layer, content, actualScale);
 
         setRenderToken((token) => token + 1);
       } catch (error) {

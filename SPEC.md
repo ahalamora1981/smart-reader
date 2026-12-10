@@ -1268,6 +1268,8 @@ export async function* streamChat(req: ChatRequest, signal: AbortSignal): AsyncG
 
 **Ctrl / ⌘ + 滚轮**：在阅读器里劫持为**文档缩放**（`preventDefault` + 非 passive 监听，80ms 节流，每格 ×1.1，夹在 50–300%）。普通滚轮不受影响。注意：`Ctrl + =` / `Ctrl + -` 属于浏览器级快捷键，网页无法拦截，所以键盘缩放仍是浏览器缩放。缩放锚点沿用「页索引 + 页内比例」，所以滚轮缩放时视线位置不跳。
 
+**文本层对齐（第三次修正 · 墨迹吸附）**：`letter-spacing` 只能把整行宽度调对，同一个词仍会因替身字体与 PDF 字体的**单个字形宽度差异**左右摆动几像素（实测同一行内 -10px ~ +1px 不等，正是用户看到的"有时偏左、有时偏右"）。CSS 层面无解，故改为**读画布像素**：`snapToInk()` 在词框附近取 `getImageData`，按列统计墨迹、合并成簇，取与词框相交的簇并集作为真实范围。下划线画在 `.ink-underlines` 覆盖层（不再用 `text-decoration`，因为变形后的 div 会成为绝对定位的包含块）；选区高亮同样由 `SelectionInk` 重绘（`.textLayer ::selection` 设为透明）。单词框宽度上限 1.15×，避免把紧邻的标点（`SAE)`）吞进来。整页扫描 21 个标记约 85ms；选区超过 8 行时退回原始框，避免拖动时反复读 GPU。
+
 **文本层对齐（第二次修正）**：不能靠 `scaleX` 把整行等比压扁。PDF 若用「字符间距压缩」（`Tc`）收窄一行，字符本身宽度没变——按比例压扁会让行首行尾对上、中间每个词逐渐偏移（实测该 ICH 文档在 `scaleX: 0.823` 下，行中段的词偏右约 11px，下划线直接落到第二个字母上）。改为用 `letter-spacing` 补偿差值（`(target - natural) / chars`），单字符的 div 才退回 `scaleX`。修正后同一词的左端偏差 < 0.5px。另外 `--total-scale-factor` 取自 **canvas 实际盒子宽度** 而不是 `viewport.scale`，避免快速缩放时画布与文本层分属两次渲染。
 
 **缩放语义**：`scale = zoom / 100`，即 100% = PDF 点尺寸（Letter 612pt → 612px）。`fit-width` 填满阅读区但**上限 1400px**（原先是 900，导致 1920 屏幕上永远填不满）；`fit-page` 取宽高较小者。300% 时 612pt 页面 = 1836px，1920 屏幕上基本铺满。

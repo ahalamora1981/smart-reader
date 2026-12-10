@@ -212,8 +212,10 @@
     display: contents;
   }
 
+  /* The highlight is repainted from the ink (SelectionInk.tsx) so it lands on
+     the glyphs rather than on the text layer's approximate boxes. */
   .textLayer ::selection {
-    background: rgba(204, 120, 92, 0.24);
+    background: transparent;
     color: transparent;
   }
 
@@ -230,17 +232,40 @@
     white-space: inherit;
     transform: none;
     cursor: help;
+    /* Fallback only: when the underline could be snapped to the ink it is drawn
+       on the overlay below instead, so the two never double up. */
     text-decoration: underline dashed 1px;
     text-decoration-color: color-mix(in srgb, var(--color-primary) 55%, transparent);
     text-underline-offset: 3px;
-    cursor: help;
+  }
+
+  .textLayer .term-mark[data-inked='1'] {
+    text-decoration: none;
+  }
+
+  .ink-underlines {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .ink-underline {
+    position: absolute;
+    height: 0;
+    border-bottom: 1px dashed color-mix(in srgb, var(--color-primary) 55%, transparent);
+  }
+
+  .ink-underline[data-known='1'] {
+    border-bottom-style: solid;
+    border-bottom-color: color-mix(in srgb, var(--color-primary) 82%, transparent);
   }
 
   /* Looked-up words: same weight as the dashed ones, just solid. */
   .term-mark[data-known='1'] {
     text-decoration-style: solid;
     text-decoration-thickness: 1px;
-    text-decoration-color: color-mix(in srgb, var(--color-primary) 80%, transparent);
+    text-decoration-color: color-mix(in srgb, var(--color-primary) 82%, transparent);
   }
 }
 

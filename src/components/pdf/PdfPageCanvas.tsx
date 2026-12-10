@@ -174,7 +174,7 @@ export function PdfPageCanvas({ docId, pageNo, scale, onSize }: Props) {
     const scanned = scanEnabled && pageState?.status === 'ready' ? pageState.items : [];
     const items = [...knownItems, ...scanned.filter((item) => !knownKeys.has(item.term.toLocaleLowerCase()))];
 
-    if (items.length > 0) applyMarks(container, items, knownKeys);
+    if (items.length > 0) applyMarks(container, items, knownKeys, canvasRef.current);
 
     return () => {
       cancelled = true;

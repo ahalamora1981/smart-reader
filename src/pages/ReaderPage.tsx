@@ -9,6 +9,7 @@ import { disposePdf, getPdf, readLayout, readOutline } from '../lib/pdf/pdfSessi
 import { PdfViewer } from '../components/pdf/PdfViewer';
 import { ReaderTopBar } from '../components/reader/ReaderTopBar';
 import { TocDrawer } from '../components/reader/TocDrawer';
+import { SelectionInk } from '../components/pdf/SelectionInk';
 import { SettingsModal } from '../components/shell/SettingsModal';
 import { LookupLayer } from '../components/lookup/LookupLayer';
 import { TermHover } from '../components/lookup/TermHover';
@@ -350,6 +351,8 @@ export function ReaderPage() {
           </div>
         </div>
       )}
+
+      {isPdf && phase === 'ready' && <SelectionInk />}
 
       {isPdf && phase === 'ready' && (
         <LookupLayer
